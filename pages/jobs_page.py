@@ -3,40 +3,39 @@ from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.common.action_chains import ActionChains
 
-from utils.logger import get_logger
 from pages.base_page import BasePage
+from utils.logger import get_logger
 
 log = get_logger()
 
 
 class JobsPage(BasePage):
-    # Filters
     LOCATION_FILTER_BTN = (By.XPATH, "//div[contains(@class,'filter-button') and normalize-space()='Location']")
     TEAM_FILTER_WRAPPER = (By.CSS_SELECTOR, "div[aria-label^='Filter by Team']")
 
     LOCATION_ISTANBUL_TR = (
         By.XPATH,
         "//div[contains(@class,'filter-popup') and contains(@style,'display: block')]"
-        "//a[contains(@class,'category-link') and normalize-space()='Istanbul, Turkiye']"
+        "//a[contains(@class,'category-link') and normalize-space()='Istanbul, Turkiye']",
     )
     TEAM_QA = (
         By.XPATH,
         "//div[contains(@class,'filter-popup') and contains(@style,'display: block')]"
-        "//a[contains(@class,'category-link') and normalize-space()='Quality Assurance']"
+        "//a[contains(@class,'category-link') and normalize-space()='Quality Assurance']",
     )
 
-    # Listings
     POSTINGS_WRAPPER = (By.CSS_SELECTOR, "div.postings-wrapper")
     POSTING_CARDS = (By.CSS_SELECTOR, "div.postings-wrapper div.posting")
     POSTING_LOCATION = (By.CSS_SELECTOR, "span.posting-category.location")
     POSTING_NAME = (By.CSS_SELECTOR, "h5[data-qa='posting-name']")
-    POSTING_APPLY_LIST = (By.CSS_SELECTOR, "div.posting-apply a.posting-btn-submit")  # listede görünen Apply
+    POSTING_APPLY_LIST = (By.CSS_SELECTOR, "div.posting-apply a.posting-btn-submit")
 
-    # Posting detail page
     APPLY_FOR_THIS_JOB = (By.CSS_SELECTOR, "a.postings-btn.template-btn-submit[href$='/apply']")
-    # /apply form page
     APPLICATION_FORM_CONTAINER = (By.CSS_SELECTOR, "div.section.page-centered.application-form")
-    SUBMIT_YOUR_APPLICATION_H4 = (By.XPATH, "//div[contains(@class,'application-form')]//h4[normalize-space()='Submit your application']")
+    SUBMIT_YOUR_APPLICATION_H4 = (
+        By.XPATH,
+        "//div[contains(@class,'application-form')]//h4[normalize-space()='Submit your application']",
+    )
 
     def wait_page_ready(self):
         log.info("STEP 10 | Wait jobs page postings wrapper visible")
@@ -64,10 +63,10 @@ class JobsPage(BasePage):
     def verify_all_jobs_match(self):
         log.info("STEP 15 | Verify job list is displayed")
         cards = self.wait.until(lambda d: d.find_elements(*self.POSTING_CARDS))
-        assert len(cards) > 0, "No job postings found after filtering"
+        assert cards, "No job postings found after filtering"
 
-        log.info(f"STEP 16 | Verify all {len(cards)} postings include Location='Istanbul, Turkiye' (case-insensitive)")
         expected_loc = "istanbul, turkiye"
+        log.info(f"STEP 16 | Verify all {len(cards)} postings include Location='Istanbul, Turkiye' (case-insensitive)")
 
         for i, card in enumerate(cards, start=1):
             loc_text = card.find_element(*self.POSTING_LOCATION).text.strip()
@@ -82,14 +81,7 @@ class JobsPage(BasePage):
         assert ("team=Quality%20Assurance" in url) or ("team=Quality+Assurance" in url), f"Team filter not applied in URL: {url}"
         return self
 
-    def open_each_listing_apply_then_open_form_in_new_tab(self, max_tabs=10):
-        """
-        Her ilan için:
-        1) Liste sayfasındaki Apply linkini CTRL+Click ile yeni tabda aç
-        2) Açılan posting detail sayfasında 'Apply for this job' butonuna tıkla
-        3) /apply sayfasında 'Submit your application' formunu doğrula
-        4) Tab'ı kapat, ana tab'a dön
-        """
+    def open_each_listing_apply_then_open_form_in_new_tab(self, max_tabs: int = 10):
         log.info("STEP 18 | Collect postings on list")
         cards = self.driver.find_elements(*self.POSTING_CARDS)
         assert cards, "No postings found"
@@ -107,32 +99,24 @@ class JobsPage(BasePage):
             log.info(f"STEP 19.{idx} | CTRL+Click list Apply -> new tab | {title}")
             actions.key_down(Keys.CONTROL).click(apply_link).key_up(Keys.CONTROL).perform()
 
-            # Yeni tab açılmasını bekle
             self.wait.until(lambda d: len(d.window_handles) > 1)
             new_handle = [h for h in self.driver.window_handles if h != main_handle][-1]
             self.driver.switch_to.window(new_handle)
 
-            # Posting detail sayfası geldi mi
             self.wait.until(lambda d: "jobs.lever.co/insiderone" in d.current_url)
             log.info(f"...posting detail opened: {self.driver.current_url}")
 
-            # "Apply for this job" butonuna tıkla (bu /apply'a götürür)
             log.info(f"STEP 19.{idx}.a | Click 'Apply for this job'")
             self.wait.until(EC.element_to_be_clickable(self.APPLY_FOR_THIS_JOB)).click()
 
-            # /apply sayfası doğrula
             log.info(f"STEP 19.{idx}.b | Verify application form page")
             self.wait.until(lambda d: "/apply" in d.current_url)
             self.wait.until(EC.presence_of_element_located(self.APPLICATION_FORM_CONTAINER))
             self.wait.until(EC.visibility_of_element_located(self.SUBMIT_YOUR_APPLICATION_H4))
-
             log.info(f"...application form verified: {self.driver.current_url}")
 
-            # Tab'ı kapat, ana tab'a dön
             self.driver.close()
             self.driver.switch_to.window(main_handle)
-
-            # Liste sayfası hala hazır mı
             self.wait.until(EC.visibility_of_element_located(self.POSTINGS_WRAPPER))
 
         log.info("STEP 20 | All application forms verified successfully")

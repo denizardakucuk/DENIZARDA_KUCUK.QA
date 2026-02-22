@@ -1,8 +1,10 @@
 from selenium.webdriver.common.by import By
+
 from pages.base_page import BasePage
 from utils.logger import get_logger
 
 log = get_logger()
+
 
 class CareersPage(BasePage):
     EXPLORE_OPEN_ROLES_BTN = (By.CSS_SELECTOR, "a[href='#open-roles']")
@@ -14,5 +16,5 @@ class CareersPage(BasePage):
 
     def click_explore_open_roles(self):
         log.info("STEP 6 | Click 'Explore open roles'")
-        self.click(self.EXPLORE_OPEN_ROLES_BTN)
-        return
+        self.safe_click(self.EXPLORE_OPEN_ROLES_BTN)
+        return self
